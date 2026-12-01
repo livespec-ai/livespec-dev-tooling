@@ -1,0 +1,73 @@
+{
+  "name": "host disk-free floor breach (vmi3006760 / avg free < 20 GiB)",
+  "description": "Fires when AVG(system.filesystem.usage) for state=free on mountpoint / of vmi3006760 stays below 20 GiB over 15 min, with two consecutive windows exceeding. A hygiene watch for a runaway cache or image accumulation before the per-cache prune fires. Replaces the agent-activity trigger HheaBTJgKBz (livespec-host-metrics), retired by plan address-honeycomb-alerts (bd-ib-xkwdap) when the vps stopped exporting host metrics to agent-activity to cut Honeycomb volume. Reads the vps's own rows in this environment's metrics dataset, emitted by the dev-host collector shape (thewoolleyman/otel-collector config.yaml, pipeline metrics/host_livespec). Owner: plan address-honeycomb-alerts. Written as a positive shortfall, AVG(SUB(21474836480, $x)) > 0, so a silent host reads 0 and never fires (Rule G).",
+  "query": {
+    "calculations": [
+      {
+        "op": "AVG",
+        "column": "disk_free_shortfall"
+      }
+    ],
+    "filters": [
+      {
+        "column": "host.name",
+        "op": "=",
+        "value": "vmi3006760"
+      },
+      {
+        "column": "mountpoint",
+        "op": "=",
+        "value": "/"
+      },
+      {
+        "column": "state",
+        "op": "=",
+        "value": "free"
+      },
+      {
+        "column": "system.filesystem.usage",
+        "op": "exists"
+      }
+    ],
+    "time_range": 900,
+    "calculated_fields": [
+      {
+        "name": "disk_free_shortfall",
+        "expression": "SUB(21474836480, $system.filesystem.usage)"
+      }
+    ]
+  },
+  "threshold": {
+    "op": ">",
+    "value": 0,
+    "exceeded_limit": 2
+  },
+  "frequency": 900,
+  "alert_type": "on_change",
+  "recipients": [
+    {
+      "id": "jKw2EyfLJ3W"
+    },
+    {
+      "id": "fort2EXXuVy"
+    }
+  ],
+  "tags": [
+    {
+      "key": "host",
+      "value": "vmi3006760"
+    },
+    {
+      "key": "service",
+      "value": "dev-host"
+    },
+    {
+      "key": "component",
+      "value": "disk"
+    },
+    {
+      "key": "kind",
+      "value": "value"
+    }
+  ]
+}
