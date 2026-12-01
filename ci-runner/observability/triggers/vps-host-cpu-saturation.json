@@ -1,0 +1,68 @@
+{
+  "name": "host CPU saturation (vmi3006760) \u2014 idle < 5% sustained 30 min",
+  "description": "Fires when AVG(system.cpu.utilization) for state=idle on vmi3006760 stays below 0.05 over 30 min: the host has under 5% idle CPU, a host-usability safety net (livespec-3lev.1). The collector aggregates cores, so this is the mean idle fraction; the retired agent-activity trigger mMmMEEKb7ZR used 0.9 on the per-core sum, the same 5% of 18 cores. Factory-node saturation is expected (packed-fleet ruling), so this is scoped to the development host. Replaces the agent-activity trigger mMmMEEKb7ZR (livespec-host-metrics), retired by plan address-honeycomb-alerts (bd-ib-xkwdap) when the vps stopped exporting host metrics to agent-activity to cut Honeycomb volume. Reads the vps's own rows in this environment's metrics dataset, emitted by the dev-host collector shape (thewoolleyman/otel-collector config.yaml, pipeline metrics/host_livespec). Owner: plan address-honeycomb-alerts. Written as a positive shortfall, AVG(SUB(0.05, $x)) > 0, so a silent host reads 0 and never fires (Rule G).",
+  "query": {
+    "calculations": [
+      {
+        "op": "AVG",
+        "column": "cpu_idle_shortfall"
+      }
+    ],
+    "filters": [
+      {
+        "column": "host.name",
+        "op": "=",
+        "value": "vmi3006760"
+      },
+      {
+        "column": "state",
+        "op": "=",
+        "value": "idle"
+      },
+      {
+        "column": "system.cpu.utilization",
+        "op": "exists"
+      }
+    ],
+    "time_range": 1800,
+    "calculated_fields": [
+      {
+        "name": "cpu_idle_shortfall",
+        "expression": "SUB(0.05, $system.cpu.utilization)"
+      }
+    ]
+  },
+  "threshold": {
+    "op": ">",
+    "value": 0,
+    "exceeded_limit": 1
+  },
+  "frequency": 900,
+  "alert_type": "on_change",
+  "recipients": [
+    {
+      "id": "jKw2EyfLJ3W"
+    },
+    {
+      "id": "fort2EXXuVy"
+    }
+  ],
+  "tags": [
+    {
+      "key": "host",
+      "value": "vmi3006760"
+    },
+    {
+      "key": "service",
+      "value": "dev-host"
+    },
+    {
+      "key": "component",
+      "value": "cpu"
+    },
+    {
+      "key": "kind",
+      "value": "value"
+    }
+  ]
+}
