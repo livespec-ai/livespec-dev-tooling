@@ -592,9 +592,16 @@ you figuring out these bottlenexks before I ask you? …"
 A session and tab named for plan X works only plan X. When a plan is created, split out or has no live seat, open a
 herdr tab and a session named exactly for it (`claude -n <plan-slug>`) in the plan's repository, briefed to resume via
 `/livespec-orchestrator-beads-fabro:plan <slug>`; read `.ai/herdr-tab-placement.md` to place it. Never assign a plan's
-work to a seat named for a different plan; resume a parked plan in a reopened seat of its own name; close an old
-session only after its owner, or the maintainer, is done in it; shutting a seat down closes its pane AND its tab and
-checks its process exited. Maintainer (2026-11-01): "You're in the wrong named session and tab."
+work to a seat named for a different plan; resume a parked plan in a reopened seat of its own name; close an old session
+only on the maintainer's word (rule LEAVE-SEATS-OPEN); shutting a seat down closes its pane AND its tab and checks its
+process exited. Maintainer (2026-11-01): "You're in the wrong named session and tab."
+
+**Rule LEAVE-SEATS-OPEN: a seat is closed only on the maintainer's word.** A coordinator does not /exit a seat or close
+its tab because the seat finished or said "you can close this seat". The seat goes idle and stays open, and the
+coordinator reports it as idle. Measured 2026-12-01: legacy-coordinator-agent exited address-honeycomb-alerts after its
+handoff while the maintainer was reading it; it was reopened with `claude --resume` the same minute. Maintainer [6tgd2z
+2026-12-01 ~20:5xZ], verbatim: "What just shut down the honeycomb seat?  I was looking at it.  We should leave that one
+open."
 
 The tab goes in the workspace named for the plan's repository, with one exception, the throughput-improvements track
 (`.ai/herdr-tab-placement.md`, "Workspace placement"). Maintainer: "it should be in the space that matches its repo.
@@ -608,10 +615,11 @@ throughput-plans-coordinator [6tgd2z 2026-11-14T17:46:04Z, 18:24:20Z]. A kept se
 
 **A seat that declares MOVE-READY gets its successor opened at once.** The coordinator opens the successor in the target
 workspace the same tick (`herdr --machine <m> tab create --workspace <ws> --cwd <repo> --label <plan-slug>`, then
-`claude -n <plan-slug>` with a brief naming the handoff that starts its loop in the same turn), then exits the old
-session and closes its pane and tab. A seat moves to a host only after that host's prerequisites are provisioned:
-bootstrapped clones, its credential wrappers and provider tokens, a working DoD judge and a running overseerd (the
-session-move census hxi-vxsmdv.1 carries them; coordinator's reading [6tgd2z 2026-11-15T01:15:01Z]).
+`claude -n <plan-slug>` with a brief naming the handoff that starts its loop in the same turn), then, on the
+maintainer's word (rule LEAVE-SEATS-OPEN), exits the old session and closes its pane and tab. A seat moves to a host
+only after that host's prerequisites are provisioned: bootstrapped clones, its credential wrappers and provider tokens,
+a working DoD judge and a running overseerd (the session-move census hxi-vxsmdv.1 carries them; coordinator's reading
+[6tgd2z 2026-11-15T01:15:01Z]).
 
 ## 9. The tick report
 
