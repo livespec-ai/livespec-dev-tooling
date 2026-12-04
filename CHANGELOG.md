@@ -58,6 +58,13 @@ returned exit 1 when `.github/workflows/ci.yml` was missing; it
 now returns exit 0 silently, with the test renamed from
 `test_missing_ci_yml_fails` to `test_missing_ci_yml_is_graceful`.
 
+## [1.238.0](https://github.com/livespec-ai/livespec-dev-tooling/compare/v1.237.1...v1.238.0) (2026-12-04)
+
+
+### Features
+
+* **otel-collector:** the control node converges a powered-off host's collector after it boots (bd-ib-xkwdap) ([45d2f8d](https://github.com/livespec-ai/livespec-dev-tooling/commit/45d2f8da1f9b11ae8e4936167e6bcefc8cf2b83d))
+
 ## [1.237.1](https://github.com/livespec-ai/livespec-dev-tooling/compare/v1.237.0...v1.237.1) (2026-11-24)
 
 
