@@ -1,0 +1,18 @@
+---
+# collector_catchup: the control-node poll that converges the OTel collector of an
+# intermittently powered host after it boots. Which hosts is the inventory group
+# `collector_catchup_hosts`; each one's ssh account is its own `ansible_user`.
+# No hostname appears here.
+collector_catchup_group: collector_catchup_hosts
+collector_catchup_targets: >-
+  {%- set targets = [] -%}
+  {%- for host in groups[collector_catchup_group] | sort -%}
+  {%- set _ = targets.append(host ~ '=' ~ hostvars[host]['ansible_user']) -%}
+  {%- endfor -%}
+  {{ targets | join(' ') }}
+collector_catchup_lib_dir: /usr/local/lib/collector-catchup
+collector_catchup_state_dir: /var/lib/collector-catchup
+collector_catchup_unit_dir: /etc/systemd/system
+collector_catchup_user: ubuntu
+collector_catchup_interval: 5min
+collector_catchup_boot_delay: 3min

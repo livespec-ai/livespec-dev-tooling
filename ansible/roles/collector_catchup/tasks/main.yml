@@ -1,0 +1,55 @@
+---
+# Install the catch-up script, its service and timer on the control-node role host.
+# Reversal: `systemctl disable --now collector-catchup.timer` through a change to
+# this role, or the `apply.disabled` file in the state directory as a stop.
+
+- name: Create the catch-up library and state directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ collector_catchup_user }}"
+    group: "{{ collector_catchup_user }}"
+    mode: "0755"
+  loop:
+    - "{{ collector_catchup_lib_dir }}"
+    - "{{ collector_catchup_state_dir }}"
+  become: true
+
+- name: Install the catch-up script
+  ansible.builtin.copy:
+    src: collector-catchup.sh
+    dest: "{{ collector_catchup_lib_dir }}/collector-catchup.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Check whether the catch-up timer is already installed
+  ansible.builtin.stat:
+    path: "{{ collector_catchup_unit_dir }}/collector-catchup.timer"
+  register: collector_catchup_timer_present
+  become: true
+
+- name: Install the catch-up units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ collector_catchup_unit_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - collector-catchup.service
+    - collector-catchup.timer
+  become: true
+  notify: Reload systemd for the collector catch-up
+
+- name: Publish a changed unit before arming it
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the catch-up timer
+  ansible.builtin.systemd_service:
+    name: collector-catchup.timer
+    enabled: true
+    state: started
+  become: true
+  when: not ansible_check_mode or collector_catchup_timer_present.stat.exists

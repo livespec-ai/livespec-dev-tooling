@@ -258,6 +258,15 @@ all:
             # ansible/docker-engine.yml before fabro-hosts.yml installs a server.
             gmktec-xubuntu:
               ansible_user: cwoolley
+        # Pool hosts that are powered off for days at a time. The collector
+        # configuration is copied at apply time, so the control node's
+        # collector-catchup timer (ansible/control-node.yml) converges each one
+        # after it boots. Each is also a ci_pool member, whose ansible_user and
+        # host_vars it keeps.
+        collector_catchup_hosts:
+          hosts:
+            hp-xubuntu:
+            gamingpc-xubuntu:
         usb_backup_hosts:
           hosts:
             poweredge-xubuntu:

@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Look for a booted host whose OTel collector is behind
+
+[Timer]
+OnBootSec={{ collector_catchup_boot_delay }}
+OnUnitInactiveSec={{ collector_catchup_interval }}
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

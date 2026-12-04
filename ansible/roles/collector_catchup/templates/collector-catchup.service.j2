@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+# Converges the OTel collector of each intermittently powered host that answers,
+# once per boot and merged commit (collector-catchup.sh). Installed by
+# livespec-dev-tooling ansible/roles/collector_catchup; never hand-edit.
+[Unit]
+Description=Converge the OTel collector of intermittently powered hosts
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ collector_catchup_user }}
+ExecStart={{ collector_catchup_lib_dir }}/collector-catchup.sh {{ collector_catchup_targets }}
+TimeoutStartSec=20min

@@ -442,6 +442,20 @@ that line to the file the message names, not to widen
 `otel_collector_env_from_controller`: the control node carries ingest keys, not
 a node's endpoint choice.
 
+The role copies the configuration at apply time and nothing on a host pulls it,
+so a host that was powered off when a change merged boots onto the old one.
+`control-node.yml`'s `collector_catchup` role closes that for the members of the
+inventory group `collector_catchup_hosts`: every five minutes the control node
+asks each over ssh for its boot id, and for one that answers runs the
+`--tags otel_collector --limit <host>` apply above, once per boot, collector
+`main` commit and role commit. Read it with
+`journalctl -u collector-catchup.service`; stop it with
+`/var/lib/collector-catchup/apply.disabled`.
+
+```bash
+just ansible-apply ansible/control-node.yml --tags collector_catchup
+```
+
 `dev-host.yml`'s `incident_observer` role converges the dev host to the
 independent released incident observer (`docs/incident-observer-service.md`),
 and the `tailscale_serve` role that follows it publishes the loopback listener
