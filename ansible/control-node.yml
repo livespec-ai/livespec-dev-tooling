@@ -29,3 +29,9 @@
       ansible.builtin.import_role:
         name: ci_converge_trigger
       tags: [ci_converge_trigger]
+    # The collector configuration is copied at apply time, so a host that was off
+    # when a change merged boots onto the old one. This poll converges it.
+    - name: Install the intermittently powered hosts' collector catch-up
+      ansible.builtin.import_role:
+        name: collector_catchup
+      tags: [collector_catchup]
