@@ -1,6 +1,6 @@
 ---
-# Group variables for `macos_otel_collector_hosts` -- the Macs that run, or may
-# run, the host OpenTelemetry Collector as a user LaunchAgent
+# Group variables for `macos_otel_collector_hosts` -- the Macs that run the
+# host OpenTelemetry Collector as a user LaunchAgent
 # (ansible/macos-otel-collector.yml, bd-ib-xkwdap). Ordinary ssh over the
 # tailnet; the macOS GUI Tailscale client hosts no Tailscale SSH server.
 ansible_user: cwoolley
