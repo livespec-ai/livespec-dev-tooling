@@ -1,0 +1,27 @@
+---
+# Converge the host collector on a Mac: fast-forward its otel-collector
+# checkout, validate the configuration, and restart the user LaunchAgent only
+# when the running process predates what it reads. Work item bd-ib-xkwdap in
+# livespec-orchestrator-beads-fabro (the committed route owed after
+# thewoolleyman/otel-collector#31 was activated by hand).
+#
+#   just ansible-drift ansible/macos-otel-collector.yml
+#   just ansible-apply ansible/macos-otel-collector.yml
+#
+# A MAC THAT IS ASLEEP is reported unreachable by ansible and does not stop the
+# others. Run the same two commands again with `--limit <inventory name>` once
+# it is awake. A member with no collector LaunchAgent installed is reported and
+# left alone.
+#
+# NOT COVERED: installing the collector on a Mac that has none, and reloading a
+# changed LaunchAgent plist. Both are that repository's
+# scripts/install-macos-launchagent.sh.
+#
+# ROLLBACK: revert the change in thewoolleyman/otel-collector, merge it, and
+# apply this play again.
+- name: OpenTelemetry Collector checkout and LaunchAgent on the Macs
+  hosts: macos_otel_collector_hosts
+  gather_facts: false
+  roles:
+    - role: macos_otel_collector
+      tags: [macos_otel_collector]

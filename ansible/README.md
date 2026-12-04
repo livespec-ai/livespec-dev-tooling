@@ -72,6 +72,14 @@ enforcement suite and has nothing to do with provisioning hosts. Both
 versions are pinned exactly in the justfile recipes, which remain the single
 source of truth for how the tool is invoked.
 
+## The macOS collector
+
+`macos-otel-collector.yml` fast-forwards the `otel-collector` checkout on each
+member of `macos_otel_collector_hosts`, validates `config.macos.yaml`, and
+restarts the user LaunchAgent only when the running process predates what it
+reads. A sleeping Mac is reported unreachable without stopping the others; apply
+again with `--limit <inventory name>` once it is awake.
+
 ## Runbooks beside the playbooks
 
 - `factory-sandbox-backend-runbook.md` — the petri factory's sandbox backend on gmktec. It covers the Kubernetes cutover record, the tested switch to Docker and back through `fabro-hosts.yml`, rescue of a stranded pod-backed run, and what to do when the cluster goes down mid-run.

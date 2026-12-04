@@ -1,0 +1,202 @@
+---
+- name: Look for the collector LaunchAgent
+  ansible.builtin.stat:
+    path: "{{ macos_otel_collector_plist }}"
+  register: macos_otel_collector_plist_stat
+
+- name: Report a Mac that runs no collector LaunchAgent
+  ansible.builtin.debug:
+    msg: "No {{ macos_otel_collector_plist }} on {{ inventory_hostname }}: nothing to converge."
+  when: not macos_otel_collector_plist_stat.stat.exists
+
+- name: Converge a Mac that runs the collector
+  when: macos_otel_collector_plist_stat.stat.exists
+  block:
+    - name: Read the checkout's branch
+      ansible.builtin.command:
+        argv: [git, -C, "{{ macos_otel_collector_checkout }}", rev-parse, --abbrev-ref, HEAD]
+      register: macos_otel_collector_head_branch
+      changed_when: false
+      check_mode: false
+
+    - name: Read uncommitted changes to tracked files
+      ansible.builtin.command:
+        argv: [git, -C, "{{ macos_otel_collector_checkout }}", status, --porcelain, --untracked-files=no]
+      register: macos_otel_collector_dirty
+      changed_when: false
+      check_mode: false
+
+    - name: Fetch the committed collector source
+      ansible.builtin.command: # noqa: command-instead-of-module
+        argv: [git, -C, "{{ macos_otel_collector_checkout }}", fetch, --quiet, origin, "{{ macos_otel_collector_branch }}"]
+      changed_when: false
+      check_mode: false
+
+    - name: Count commits behind and ahead of the committed source
+      ansible.builtin.command:
+        argv:
+          - git
+          - -C
+          - "{{ macos_otel_collector_checkout }}"
+          - rev-list
+          - --left-right
+          - --count
+          - "HEAD...origin/{{ macos_otel_collector_branch }}"
+      register: macos_otel_collector_distance
+      changed_when: false
+      check_mode: false
+
+    - name: Refuse a checkout a fast-forward cannot safely move
+      ansible.builtin.assert:
+        that:
+          - macos_otel_collector_head_branch.stdout == macos_otel_collector_branch
+          - macos_otel_collector_dirty.stdout == ''
+          - macos_otel_collector_distance.stdout.split()[0] | int == 0
+        fail_msg: >-
+          {{ macos_otel_collector_checkout }} on {{ inventory_hostname }} must be
+          a clean `{{ macos_otel_collector_branch }}` with no local commits
+          (branch {{ macos_otel_collector_head_branch.stdout }}, ahead/behind
+          {{ macos_otel_collector_distance.stdout }}, tracked changes:
+          {{ macos_otel_collector_dirty.stdout | default('none', true) }}).
+        quiet: true
+
+    - name: Validate the committed configuration before it reaches the checkout
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          cd '{{ macos_otel_collector_checkout }}'
+          candidate="$(mktemp)"
+          trap 'rm -f "${candidate}"' EXIT
+          git show 'origin/{{ macos_otel_collector_branch }}:{{ macos_otel_collector_config }}' > "${candidate}"
+          set -a
+          source ./.env.local
+          set +a
+          export HONEYCOMB_API_ENDPOINT="${HONEYCOMB_API_ENDPOINT:-api.honeycomb.io:443}"
+          '{{ macos_otel_collector_binary }}' validate --config "file:${candidate}"
+      changed_when: false
+      check_mode: false
+
+    - name: Read which start inputs the fast-forward would change
+      ansible.builtin.command:
+        argv: >-
+          {{ ['git', '-C', macos_otel_collector_checkout, 'diff', '--name-only',
+              'HEAD', 'origin/' ~ macos_otel_collector_branch, '--']
+             + macos_otel_collector_start_inputs }}
+      register: macos_otel_collector_incoming
+      changed_when: false
+      check_mode: false
+
+    - name: Fast-forward the checkout
+      ansible.builtin.command: # noqa: command-instead-of-module
+        argv: [git, -C, "{{ macos_otel_collector_checkout }}", merge, --ff-only, --quiet, "origin/{{ macos_otel_collector_branch }}"]
+      when:
+        - macos_otel_collector_distance.stdout.split()[1] | int > 0
+        - not ansible_check_mode
+      changed_when: true
+
+    - name: Report a checkout that a converge would fast-forward
+      ansible.builtin.debug:
+        msg: "Would fast-forward {{ macos_otel_collector_distance.stdout.split()[1] }} commit(s)."
+      when:
+        - macos_otel_collector_distance.stdout.split()[1] | int > 0
+        - ansible_check_mode
+      changed_when: true
+
+    - name: Read the session user's id
+      ansible.builtin.command:
+        argv: [id, -u]
+      register: macos_otel_collector_uid
+      changed_when: false
+      check_mode: false
+
+    - name: Read the LaunchAgent and its process start time
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          if ! job="$(launchctl print 'gui/{{ macos_otel_collector_uid.stdout }}/{{ macos_otel_collector_label }}' 2>/dev/null)"; then
+            echo 'unloaded 0 0'
+            exit 0
+          fi
+          pid="$(printf '%s\n' "${job}" | awk '$1 == "pid" && $2 == "=" {print $3; exit}')"
+          if [ -z "${pid}" ]; then
+            echo 'loaded 0 0'
+            exit 0
+          fi
+          started="$(LC_ALL=C ps -o lstart= -p "${pid}")"
+          echo "loaded ${pid} $(LC_ALL=C date -j -f '%a %b %e %T %Y' "$(echo ${started})" +%s)"
+      register: macos_otel_collector_job
+      changed_when: false
+      check_mode: false
+
+    - name: Read the modification time of each start input
+      ansible.builtin.stat:
+        path: "{{ macos_otel_collector_checkout }}/{{ item }}"
+      loop: "{{ macos_otel_collector_start_inputs }}"
+      register: macos_otel_collector_inputs
+
+    - name: Decide whether the running collector is stale
+      ansible.builtin.set_fact:
+        macos_otel_collector_restart_needed: >-
+          {{ macos_otel_collector_job.stdout.split()[1] | int == 0
+             or (macos_otel_collector_inputs.results | map(attribute='stat.mtime') | max | int)
+                > (macos_otel_collector_job.stdout.split()[2] | int)
+             or (ansible_check_mode and macos_otel_collector_incoming.stdout != '') }}
+
+    - name: Report the running collector
+      ansible.builtin.debug:
+        msg: >-
+          LaunchAgent state/pid/start: {{ macos_otel_collector_job.stdout }};
+          restart needed: {{ macos_otel_collector_restart_needed }}.
+
+    - name: Report a collector that a converge would restart
+      ansible.builtin.debug:
+        msg: "Would restart {{ macos_otel_collector_label }}."
+      when:
+        - macos_otel_collector_restart_needed | bool
+        - ansible_check_mode
+      changed_when: true
+
+    - name: Load an unloaded LaunchAgent
+      ansible.builtin.command:
+        argv: [launchctl, bootstrap, "gui/{{ macos_otel_collector_uid.stdout }}", "{{ macos_otel_collector_plist }}"]
+      when:
+        - macos_otel_collector_job.stdout.split()[0] == 'unloaded'
+        - not ansible_check_mode
+      changed_when: true
+
+    - name: Restart the stale collector
+      ansible.builtin.command:
+        argv: [launchctl, kickstart, -k, "gui/{{ macos_otel_collector_uid.stdout }}/{{ macos_otel_collector_label }}"]
+      when:
+        - macos_otel_collector_restart_needed | bool
+        - not ansible_check_mode
+      changed_when: true
+
+    - name: Let a restarted collector open its receivers
+      ansible.builtin.pause:
+        seconds: "{{ macos_otel_collector_settle_seconds }}"
+      when:
+        - macos_otel_collector_restart_needed | bool
+        - not ansible_check_mode
+
+    - name: Verify the collector process listens on its OTLP port
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          pid="$(launchctl print 'gui/{{ macos_otel_collector_uid.stdout }}/{{ macos_otel_collector_label }}' \
+            | awk '$1 == "pid" && $2 == "=" {print $3; exit}')"
+          test -n "${pid}"
+          /usr/sbin/lsof -nP -a -p "${pid}" -iTCP:{{ macos_otel_collector_listen_port }} -sTCP:LISTEN >/dev/null
+          head="$(git -C '{{ macos_otel_collector_checkout }}' rev-parse --short HEAD)"
+          echo "pid ${pid} listening on {{ macos_otel_collector_listen_port }} at checkout ${head}"
+      register: macos_otel_collector_verify
+      changed_when: false
+      check_mode: false
+      when: not (ansible_check_mode and macos_otel_collector_restart_needed | bool)
+
+    - name: Report the verified collector
+      ansible.builtin.debug:
+        msg: "{{ macos_otel_collector_verify.stdout | default('not verified: drift run on a stale collector') }}"
