@@ -88,15 +88,12 @@ all:
         macmini.perch-rudd.ts.net:
     # The Macs whose host OpenTelemetry Collector is converged by
     # ansible/macos-otel-collector.yml (bd-ib-xkwdap); no other play selects
-    # this group. chads-macbook-pro runs it. macbook-air was asleep or offline
-    # when the group was made (2026-12-04), so it is a member until measured:
-    # the play leaves a Mac with no collector LaunchAgent alone. macmini and
-    # macbook-m4-max were measured that day with no collector and no Codex
-    # OpenTelemetry exporter, so they are not members.
+    # this group. Only chads-macbook-pro runs it. macbook-air, macmini and
+    # macbook-m4-max were measured on 2026-12-04 with no collector LaunchAgent
+    # and no Codex OpenTelemetry exporter, so they are not members.
     macos_otel_collector_hosts:
       hosts:
         chads-macbook-pro.perch-rudd.ts.net:
-        macbook-air.perch-rudd.ts.net:
     # The homelab worker hosts (livespec-dev-tooling-qpmzxa, plan
     # homelab-k8s-worker-nodes): macOS hosts that run a homelab worker VM and
     # receive the committed homelab-worker scripts at a release tag from
