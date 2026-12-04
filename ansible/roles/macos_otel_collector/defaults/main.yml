@@ -1,0 +1,17 @@
+---
+# Locations are per-account, so group_vars/macos_otel_collector_hosts.yml sets
+# macos_otel_collector_home.
+macos_otel_collector_checkout: "{{ macos_otel_collector_home }}/workspace/otel-collector"
+macos_otel_collector_branch: main
+macos_otel_collector_label: com.thewoolleyweb.otel-collector
+macos_otel_collector_plist: "{{ macos_otel_collector_home }}/Library/LaunchAgents/{{ macos_otel_collector_label }}.plist"
+macos_otel_collector_binary: "{{ macos_otel_collector_home }}/.local/bin/otelcol-contrib"
+macos_otel_collector_config: config.macos.yaml
+# The files the running process reads at start. A process older than any of
+# them is restarted, which also repairs a checkout moved without a restart.
+macos_otel_collector_start_inputs:
+  - "{{ macos_otel_collector_config }}"
+  - bin/run-macos-collector
+  - .env.local
+macos_otel_collector_listen_port: 4317
+macos_otel_collector_settle_seconds: 10
